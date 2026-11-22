@@ -1,4 +1,4 @@
-import {GestureRecognizer,FilesetResolver,DrawingUtils} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs';
+import {GestureRecognizer,FilesetResolver,DrawingUtils,WASM,MODEL} from './mp.js';
 export const N=12;
 export const api=(p,o)=>fetch('/api/'+p,o).then(r=>r.json());
 // 88 numbers per frame: for each hand 21 points (x,y) relative to wrist and scaled by hand size, plus the wrist's position on screen (the hand's path)
@@ -48,8 +48,8 @@ export class Recorder{constructor(cb,st){this.cb=cb;this.st=st;this.reset()}
    end=this.f.slice(i).every(g=>{let s=0;for(let k=0;k<88;k++)if(k%44<42)s+=Math.abs(g[k]-e[k]);return s/84<0.08&&Math.hypot(g[42]-e[42],g[43]-e[43])<0.1&&Math.hypot(g[86]-e[86],g[87]-e[87])<0.1})}
   if(end){const f=this.f;this.state='wait';this.until=now+300;this.st('think');if(f.length>=6)this.cb(f);else this.st('ready')}}}
 export async function startTracker(video,canvas,onResult){
- const fs=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm');
- const mk=d=>GestureRecognizer.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task',delegate:d},runningMode:'VIDEO',numHands:2});
+ const fs=await FilesetResolver.forVisionTasks(WASM);
+ const mk=d=>GestureRecognizer.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:'VIDEO',numHands:2});
  let rec;try{rec=await mk('GPU')}catch(e){rec=await mk('CPU')}
  video.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,frameRate:30}});await video.play();
  canvas.width=video.videoWidth;canvas.height=video.videoHeight;const x=canvas.getContext('2d'),du=new DrawingUtils(x);let last=-1;

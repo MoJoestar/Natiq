@@ -1,7 +1,8 @@
 const $=s=>document.querySelector(s),box=$('#chat'),txt=$('#txt');
 A.onMsg=(m,q)=>{A.render(box);if(m.from==='customer'&&!q)document.body.classList.add('flash'),setTimeout(()=>document.body.classList.remove('flash'),800)};
 A.join('employee');A.render(box);
-L.C.quick.forEach(p=>{const c=document.createElement('span');c.className='chip';c.textContent=p;c.onclick=()=>{txt.value=(txt.value+' '+p).trim();txt.focus()};$('#quick').append(c)});
+function renderQuick(){$('#quick').innerHTML='';L.C.quick.forEach(p=>{const c=document.createElement('span');c.className='chip';c.textContent=p;c.onclick=()=>{txt.value=(txt.value+' '+p).trim();txt.focus()};$('#quick').append(c)})}
+renderQuick();window.addEventListener('natiq-phrases',renderQuick);L.syncPhrases&&L.syncPhrases();
 function send(){const t=txt.value.trim();if(!t)return;A.say('employee',t);txt.value=''}
 $('#send').onclick=send;$('#clr').onclick=()=>{txt.value=''};
 txt.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});

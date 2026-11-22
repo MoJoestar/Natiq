@@ -19,8 +19,8 @@
     if (!d.user) { $('#boot').textContent = t('auth.err.server'); return; }
     ME = d.user; $('#boot').style.display = 'none'; $('#main').style.display = ''; $('#out').style.display = ''; $('#who').textContent = ME.username;
     $('#whoami').textContent = t('team.acct.who', { u: ME.username, e: ME.email });
-    if (ME.isOwner) { $('#accts').style.display = ''; loadAccounts(); }
-    loadBoard();
+    if (ME.isOwner) { $('#accts').style.display = ''; $('#bk').style.display = ''; loadAccounts(); }
+    loadBoard(); loadActivity();
   }
 
   // ---------- scoreboard
@@ -97,6 +97,28 @@
     });
     if (!list.length) box.textContent = t('adm.acc.none');
   }
+  // ---------- activity log (everyone can read it)
+  async function loadActivity() {
+    const d = await call('audit'), box = $('#actlist'); box.innerHTML = '';
+    if (d._s !== 200) { say('#actmsg', 'team.loaderr', false, { c: d._s || 'network' }); return; }
+    const rows = d.audit || []; if (!rows.length) { say('#actmsg', 'act.none', true); return; } say('#actmsg', '');
+    rows.forEach(x => {
+      const row = document.createElement('div'); row.style.cssText = 'padding:7px 0;border-top:1px solid var(--line);font-size:15px';
+      const key = 'act.' + x.action, label = t(key) === key ? x.action : t(key, { n: x.n });
+      const who = document.createElement('b'); who.textContent = x.username; who.dir = 'auto';
+      const tg = document.createElement('bdi'); tg.textContent = x.target ? ' ' + L.signName(x.target) : '';
+      const tm = document.createElement('span'); tm.className = 'mut'; tm.textContent = '  ·  ' + new Date(x.at).toLocaleString(L.lang === 'ar' ? 'ar-EG' : undefined);
+      row.append(who, ' ' + label, tg, tm); box.append(row);
+    });
+  }
+  // ---------- email a backup now (owner)
+  $('#bkNow').onclick = async () => {
+    const b = $('#bkNow'); b.disabled = true; say('#bkmsg', 'bk.sending', true);
+    const r = await call('backup-now', { method: 'POST', headers: H() });
+    b.disabled = false;
+    if (r.ok) { say('#bkmsg', 'bk.done', true, { p: r.parts, s: r.signs }); loadActivity(); }
+    else say('#bkmsg', r._s === 429 ? 'auth.err.many' : r.error === 'no_owner_email' ? 'bk.noemail' : 'bk.fail', false, { c: r._s || 'network' });
+  };
   $('#out').onclick = async () => { await call('logout', { method: 'POST', headers: H() }); location.href = 'login.html'; };
   boot();
 })();
