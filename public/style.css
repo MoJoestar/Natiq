@@ -80,6 +80,9 @@ label.f{display:block;margin:14px 0 4px;font-weight:600;font-size:14px}.hint{mar
 .tabs{display:flex;gap:4px;margin-inline-start:14px}.tabs a{padding:6px 14px;border-radius:999px;color:var(--ink);text-decoration:none;font-size:15px;font-weight:600}.tabs a:hover{background:#1f1e2314}.tabs a.on{background:var(--ink);color:var(--bg)}
 .tablewrap{overflow-x:auto}table.board{width:100%;border-collapse:collapse}.board th{font-size:13px;text-align:start;color:var(--mut);padding:8px;border-bottom:1.5px solid var(--ink);font-weight:600}
 .board td{padding:12px 8px;border-bottom:1px solid var(--line);font-size:18px}.board td.n{font-variant-numeric:tabular-nums}.board tr.me td{background:var(--sun)}.board tr.tot td{font-weight:700;border-bottom:0;border-top:1.5px solid var(--ink)}
+/* suggestions made by the sentence engine, and the pre-demo check */
+.chip.gen{background:var(--sun);box-shadow:inset 0 0 0 1.5px var(--ink)}.chip.gen:hover{background:#ffe48a}
+.demo{max-width:560px;margin:14px auto 0;font-size:15px;line-height:1.9;padding:0 20px}
 /* home page */
 body.home .top{height:80px;padding:0 56px;border-bottom:0}
 body.home .logo-full{height:34px}

@@ -34,3 +34,15 @@ Use ONE personal GitHub account (not a GitHub "organization"): Vercel's free pla
 
 ## If something fails
 Vercel -> your project -> Logs. Send the red error line to Claude.
+
+
+## Extra setup for the weekly backup (new)
+1. In Vercel -> Settings -> Environment Variables add `CRON_SECRET` = any long random text (same way you made `AUTH_SECRET`).
+2. Redeploy. Every Monday morning Vercel sends the backup email by itself (Hobby plan allows this).
+3. Test it now: sign in as owner -> Team page -> **Email me a backup now**. Large collections arrive as several emails (parts); you can select all the attached files at once in Admin -> Backup -> Import (no need to unzip).
+
+## Optional: make the hand-tracking start faster
+The files in `public/vendor/mediapipe` are included. For the last piece, download this one file and save it as
+`public/vendor/mediapipe/gesture_recognizer.task`:
+https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task
+Until you do, the site loads that model from Google like before. The home page "Pre-demo check" tells you which one is used.

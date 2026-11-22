@@ -98,3 +98,26 @@ document.querySelectorAll('.tile[data-img]').forEach(t => {
   };
   tryExt(0);
 });
+
+// quiet warm-up: wakes the database in the background so the first real request is fast
+try { fetch('/api/health').catch(() => {}); } catch (e) {}
+
+// pre-demo check: one button that tests everything the demo needs
+$('#tcheck').onclick = async () => {
+  const box = $('#demo'), btn = $('#tcheck'); box.style.display = ''; box.innerHTML = ''; btn.disabled = true;
+  const line = (state, txt) => { const p = document.createElement('div'); p.textContent = (state === 'ok' ? '✅ ' : state === 'warn' ? '⚠️ ' : '❌ ') + txt; box.append(p); };
+  const lang = L.lang, name = L.t('lang.name'), sec = ms => ((Date.now() - ms) / 1000).toFixed(1);
+  const media = async (c, okK, badK) => { try { const st = await navigator.mediaDevices.getUserMedia(c); st.getTracks().forEach(x => x.stop()); line('ok', L.t(okK)); } catch (e) { line('bad', L.t(badK, { e: e.name })); } };
+  let h = null, t0 = Date.now();
+  try { const r = await fetch('/api/health'); h = r.ok ? await r.json() : null; } catch (e) {}
+  if (h) { line('ok', L.t('demo.server', { s: sec(t0) })); const n = (h.counts || {})[lang] || 0; line(n > 0 ? 'ok' : 'bad', L.t(n > 0 ? 'demo.signs' : 'demo.signs.none', { n, l: name })); }
+  else line('bad', L.t('demo.server.bad'));
+  try { const t1 = Date.now(), S = await L.loadSigns(lang), n = Object.keys(S).length; line(n ? 'ok' : 'warn', L.t('demo.loaded', { n, s: sec(t1), src: L.t('demo.src.' + (L.loadSigns.source || 'server')) })); } catch (e) { line('bad', L.t('demo.loaded.bad')); }
+  await media({ video: true }, 'demo.cam', 'demo.cam.bad');
+  await media({ audio: true }, 'demo.mic', 'demo.mic.bad');
+  const sp = window.SpeechRecognition || window.webkitSpeechRecognition; line(sp ? 'ok' : 'bad', L.t(sp ? 'demo.speech' : 'demo.speech.bad'));
+  try { const mp = await import('./mp.js'); line(mp.BUNDLED.library ? 'ok' : 'warn', L.t(mp.BUNDLED.library ? 'demo.mp.local' : 'demo.mp.cdn')); line(mp.BUNDLED.model ? 'ok' : 'warn', L.t(mp.BUNDLED.model ? 'demo.model.local' : 'demo.model.cdn')); }
+  catch (e) { line('bad', L.t('demo.mp.bad')); }
+  line('ok', L.t('demo.phr', { a: L.C.starters.length, b: L.C.quick.length, c: L.C.words.length }));
+  const done = document.createElement('div'); done.className = 'mut'; done.textContent = L.t('demo.done'); box.append(done); btn.disabled = false;
+};

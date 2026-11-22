@@ -55,8 +55,6 @@
   // another Natiq window (or tab) changed the language: follow it
   window.addEventListener('storage', e => { if (e.key === 'lang') location.reload(); });
 
-  // content pack for the current language (suggested phrases, word list, quick replies...)
-  const C = D[lang] || D.en;
   // if a logo file is missing: show the plain text name instead (no fake logo)
   document.addEventListener('error', e => {
     const i = e.target;
@@ -74,7 +72,7 @@
     j._s = r.status; return j;
   };
   // signs for the camera: downloaded in pages (one response may not exceed 4.5 MB on Vercel)
-  async function loadSigns(lg) {
+  async function downloadSigns(lg) {
     const out = {}; let after = '';
     for (;;) {
       const r = await fetch('/api/samples?lang=' + lg + '&after=' + encodeURIComponent(after));
@@ -84,6 +82,40 @@
     }
     return out;
   }
+  // saved copy in the browser (IndexedDB): instant start when nothing changed, and still works if the connection drops
+  const idb = () => new Promise((ok, bad) => {
+    const r = indexedDB.open('natiq', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('signs');
+    r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error);
+  });
+  const idbGet = async k => { const db = await idb(); return new Promise((ok, bad) => { const q = db.transaction('signs').objectStore('signs').get(k); q.onsuccess = () => ok(q.result); q.onerror = () => bad(q.error); }); };
+  const idbSet = async (k, v) => { const db = await idb(); return new Promise((ok, bad) => { const t = db.transaction('signs', 'readwrite'); t.objectStore('signs').put(v, k); t.oncomplete = () => ok(); t.onerror = () => bad(t.error); }); };
+  async function loadSigns(lg) {
+    let cached = null, v = null;
+    try { cached = await idbGet('signs:' + lg); } catch (e) {}
+    try { const r = await fetch('/api/signs-version?lang=' + lg); if (r.ok) v = (await r.json()).v; } catch (e) {}
+    if (cached && v && cached.v === v) { loadSigns.source = 'cache'; return cached.signs; }   // nothing changed since last time
+    try {
+      const out = await downloadSigns(lg); loadSigns.source = 'server';
+      if (v) { try { await idbSet('signs:' + lg, { v, signs: out }); } catch (e) {} }
+      return out;
+    } catch (e) {
+      if (cached) { loadSigns.source = 'offline-cache'; return cached.signs; }               // connection problem: use the saved copy
+      throw e;
+    }
+  }
 
-  window.L = { lang, t, apply, setLang, signLang, signName, signKey, norm, C, post, loadSigns };
+  // phrases that the administrators can edit (suggested sentences, word list, employee quick replies)
+  const C = D[lang] || D.en;
+  const DEFAULTS = { starters: C.starters.slice(), quick: C.quick.slice(), words: C.words.slice() };
+  const PK = 'natiq:phrases:' + lang;
+  const applyPhrases = p => { for (const k of ['starters', 'quick', 'words']) { const src = p && Array.isArray(p[k]) && p[k].length ? p[k] : DEFAULTS[k]; C[k].length = 0; C[k].push(...src); } };
+  try { applyPhrases(JSON.parse(localStorage.getItem(PK))); } catch (e) {}              // last known list, available instantly
+  const syncPhrases = () => { try { return fetch('/api/phrases?lang=' + lang).then(r => r.ok ? r.json() : null).then(p => {
+    if (!p) return;
+    try { localStorage.setItem(PK, JSON.stringify(p)); } catch (e) {}
+    applyPhrases(p); window.dispatchEvent(new Event('natiq-phrases'));
+  }).catch(() => {}); } catch (e) { return Promise.resolve(); } };
+
+  window.L = { lang, t, apply, setLang, signLang, signName, signKey, norm, C, post, loadSigns, syncPhrases, DEFAULTS };
 })();
