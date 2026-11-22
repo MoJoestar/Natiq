@@ -6,12 +6,10 @@ Use ONE personal GitHub account (not a GitHub "organization"): Vercel's free pla
 ## 1. Neon (the database)
 1. Neon dashboard -> create a project. Region: **Europe (Frankfurt)**.
 2. Click **Connect**, copy the connection string (starts with `postgresql://`). Keep it for step 4. Tables are created automatically.
-(postgresql://neondb_owner:npg_Au7dFTK3zwRj@ep-jolly-unit-bgujex3z-pooler.c-9.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require)
 
 ## 2. Gmail app password (so the site can email you)
 1. Google Account -> Security -> turn on **2-Step Verification**.
 2. In the account search box type **App passwords**, create one named `Natiq`, copy the 16 letters (remove spaces).
-(prpf apcy oxys zyfq)
 
 ## 3. GitHub (a PRIVATE repository)
 1. New repository -> name `natiq` -> **Private** -> create.

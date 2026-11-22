@@ -5,7 +5,10 @@ const H=()=>({'content-type':'application/json','x-natiq':'1'}),msg=t=>$('#msg')
 let ME=null;
 // every request goes through here: a lost login sends you back to the sign-in page
 const call=async(p,o)=>{const r=await fetch('/api/'+p,o).catch(()=>null);if(!r)return{_s:0};if(r.status===401){location.href='login.html?next=admin.html';return{_s:401}}const j=await r.json().catch(()=>({}));j._s=r.status;return j};
-const save=async n=>{msg(L.t('adm.saving'));const s=signs[n];const r=await call('sign',{method:'PUT',headers:H(),body:JSON.stringify({name:n,type:s.type,clips:s.clips,category:s.category})});msg(r.ok?L.t('adm.saved'):(r._s===413||r.error==='too_large')?L.t('adm.toolarge'):L.t('adm.savefail'));return !!r.ok};
+const saveRaw=(n,imp)=>{const s=signs[n];return call('sign',{method:'PUT',headers:imp?{...H(),'x-import':'1'}:H(),body:JSON.stringify({name:n,type:s.type,clips:s.clips,category:s.category})})};
+const saveMsg=r=>r.ok?L.t('adm.saved'):(r._s===413||r.error==='too_large')?L.t('adm.toolarge'):L.t('adm.savefail')+(r._s?' ('+r._s+')':'');
+const save=async n=>{msg(L.t('adm.saving'));const r=await saveRaw(n);msg(saveMsg(r));return !!r.ok};
+const srvLine=async()=>{const st=await call('status');if(st.signs!==undefined)$('#srv').textContent=L.t('adm.srv',{s:st.signs,c:st.clips})};
 $('#out').onclick=async()=>{await call('logout',{method:'POST',headers:H()});location.href='login.html'};
 async function boot(){
  const r=await fetch('/api/me').catch(()=>null);
@@ -13,21 +16,9 @@ async function boot(){
  if(r.status===401){location.href='login.html?next=admin.html';return}
  const d=await r.json().catch(()=>({}));if(!d.user){$('#boot').textContent=L.t('adm.err.server');return}
  ME=d.user;$('#boot').style.display='none';$('#app').style.display='';$('#out').style.display='';$('#who').textContent=ME.username;
- if(ME.isOwner){$('#accts').style.display='';loadAccounts()}
  init()}
 // signs come in pages (Vercel limits one response to 4.5 MB)
-async function loadAll(){const out={};let after='',n=0;for(;;){const d=await call('admin/signs?after='+encodeURIComponent(after));Object.assign(out,d.signs||{});n=Object.keys(out).length;msg(L.t('adm.loading',{n}));if(!d.next||d.next<=after)break;after=d.next}msg('');return out}
-// ---- administrator accounts (owner only)
-async function loadAccounts(){const d=await call('admin/accounts');renderAccounts(d.accounts||[])}
-function renderAccounts(list){const box=$('#acctlist');box.innerHTML='';
- const order={pending:0,approved:1,rejected:2};list.sort((a,b)=>order[a.status]-order[b.status]||a.id-b.id);
- list.forEach(a=>{const d=document.createElement('div');d.className='row';d.style.cssText='padding:8px 0;border-top:1px solid var(--line)';
-  const t=document.createElement('div');t.className='grow';const nm=document.createElement('b');nm.textContent=a.username;nm.dir='ltr';const em=document.createElement('span');em.className='mut';em.dir='ltr';em.textContent=' '+a.email;
-  const st=document.createElement('span');st.className='chip tok';st.style.cursor='default';st.textContent=L.t('adm.acc.'+(a.isOwner?'owner':a.status));t.append(nm,em,' ',st);d.append(t);
-  const b=(txt,act,cls)=>{const x=document.createElement('button');x.textContent=L.t(txt);x.className=cls||'ghost';x.onclick=async()=>{x.disabled=true;const r=await call('admin/accounts',{method:'POST',headers:H(),body:JSON.stringify({id:a.id,action:act})});if(r.accounts)renderAccounts(r.accounts);else x.disabled=false};d.append(x)};
-  if(!a.isOwner&&a.id!==undefined){if(a.status==='pending'){b('adm.acc.approve','approve','ok');b('adm.acc.reject','reject','bad')}else if(a.status==='approved')b('adm.acc.revoke','revoke','bad');else b('adm.acc.approve','approve','ok')}
-  box.append(d)});
- if(!list.length)box.textContent=L.t('adm.acc.none')}
+async function loadAll(){const out={};let after='';for(;;){const d=await call('admin-signs?after='+encodeURIComponent(after));if(d._s!==200){msg(L.t('adm.loaderr',{c:d._s||'network'}));return out}Object.assign(out,d.signs||{});msg(L.t('adm.loading',{n:Object.keys(out).length}));if(!d.next||d.next<=after)break;after=d.next}msg('');return out}
 document.querySelectorAll('[name=m]').forEach(r=>r.onchange=()=>{mode=r.value;$('#res').textContent=''});
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let editing='';
@@ -48,12 +39,11 @@ function editForm(d,n,s){const f=document.createElement('div');f.className='row'
 async function applyEdit(old,{name,lang,type,cat}){const s=signs[old];name=name.trim().toLowerCase();if(!name)return;
  if(STATIC.includes(type)!==STATIC.includes(s.type)){msg(L.t('adm.e.family'));return}
  const nk=L.signKey(name,lang);if(nk!==old&&signs[nk]){msg(L.t('adm.e.exists'));return}
+ const r=await call('sign-edit',{method:'POST',headers:H(),body:JSON.stringify({name:old,newName:nk,type,category:cat||null})});
+ if(!r.ok){msg(r.error==='exists'?L.t('adm.e.exists'):r.error==='family'?L.t('adm.e.family'):L.t('adm.savefail')+(r._s?' ('+r._s+')':''));return}
  const ns={...s,type};if(cat)ns.category=cat;else delete ns.category;
- if(nk!==old){signs[nk]=ns;delete signs[old]}else signs[old]=ns;
- const ok=await save(nk);
- if(!ok){if(nk!==old){delete signs[nk];signs[old]=s}else signs[old]=s;editing=old;render();return}
- if(nk!==old){await call('sign?name='+encodeURIComponent(old),{method:'DELETE',headers:H()});if(cur===old)cur=nk}
- editing='';render()}
+ if(nk!==old){signs[nk]=ns;delete signs[old];if(cur===old)cur=nk}else signs[old]=ns;
+ editing='';msg(L.t('adm.saved'));render()}
 function render(){sdb=null;fillFilters();const l=$('#list');l.innerHTML='';let tot=0,shown=0,all=0;
  const q=L.norm($('#q').value.trim()),ft=$('#ft').value,fc=$('#fc').value,fw=$('#fw').checked;
  Object.entries(signs).filter(([n])=>L.signLang(n)===sl).forEach(([n,s])=>{tot+=s.clips.length;all++;const w=warns(s);
@@ -72,7 +62,7 @@ function render(){sdb=null;fillFilters();const l=$('#list');l.innerHTML='';let t
  if(!l.children.length)l.innerHTML='<p class="mut">'+L.t(all?'adm.f.none':'adm.nosigns')+'</p>'}
 ['q','ft','fc','fw'].forEach(i=>{$('#'+i).addEventListener(i==='q'?'input':'change',render)});
 $('#add').onclick=async()=>{if(!$('#nm').value.trim())return;const n=L.signKey($('#nm').value.trim().toLowerCase(),sl);if(!signs[n]){signs[n]={type:$('#tp').value,clips:[]};if($('#nc').value.trim())signs[n].category=$('#nc').value.trim()}cur=n;$('#nm').value='';render();await save(n)};
-async function init(){signs=await loadAll();render();chkBackup();
+async function init(){signs=await loadAll();render();chkBackup();srvLine();
  const say=t=>$('#status').textContent=t,ST={ready:L.t('st.ready'),rec:L.t('adm.st.rec'),think:L.t('adm.st.think')};
  const rec=new Recorder(frames=>{const v=resample(frames);
   if(mode==='test'){const db=buildDB(sub(),40,false);if(!db.length){$('#res').textContent=L.t('adm.noclips');return}const r=classify(v,db,'dtw');
@@ -90,7 +80,21 @@ async function init(){signs=await loadAll();render();chkBackup();
  try{await startTracker($('#v'),$('#c'),onFrame);say(L.t('st.ready'))}catch(e){say(L.t('err.cam')+e.message)}}
 $('#exp').onclick=()=>{localStorage.setItem('lastExport',Date.now());chkBackup();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({signs})]));a.download='natiq-samples.json';a.click()};
 $('#imp').onclick=()=>$('#file').click();
-$('#file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());let k=0;for(const[n,s]of Object.entries(d.signs||{})){signs[n]=s;await save(n);k++}render();msg(L.t('adm.imported',{n:k}))}catch(x){msg(L.t('adm.impfail')+x.message)}};
+$('#file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{
+  const d=JSON.parse(await f.text()),entries=Object.entries(d.signs||{});let ok=0,i=0;const failed=[],count={ar:0,en:0};
+  for(const[n,s]of entries){i++;msg(L.t('adm.imp.prog',{i,n:entries.length}));
+   if(!s||!Array.isArray(s.clips)||!s.type){failed.push(n+' (invalid)');continue}
+   signs[n]=s;const r=await saveRaw(n,true);
+   if(r.ok){ok++;count[L.signLang(n)]++}else{delete signs[n];failed.push(n+' ('+(r.error||r._s||'network')+')')}}
+  e.target.value='';
+  signs=await loadAll();                       // show exactly what the SERVER now holds
+  if(count.ar>count.en){sl='ar'}else if(count.en>0){sl='en'}$('#sl').value=sl;
+  cur='';render();srvLine();
+  const st=await call('status');
+  msg(L.t('adm.imp.done',{ok,total:entries.length,srv:st.signs!==undefined?st.signs:'?'})+(failed.length?' '+L.t('adm.imp.failed',{n:failed.length,list:failed.slice(0,5).join(', ')}):''));
+ }catch(x){msg(L.t('adm.impfail')+x.message)}};
 
 function chkBackup(){const le=+localStorage.getItem('lastExport')||0,days=(Date.now()-le)/864e5;
  $('#warn').innerHTML=Object.keys(signs).length&&(!le||days>7)?'<p style="color:var(--bad);margin:0 0 10px">⚠ '+(le?L.t('adm.bak.days',{n:Math.floor(days)}):L.t('adm.bak.none'))+L.t('adm.bak.use')+'</p>':''}

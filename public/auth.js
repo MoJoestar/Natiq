@@ -27,6 +27,24 @@
       busy(b, false); say(err(r));
     };
   }
+  if (page === 'forgot') {
+    $('#f').onsubmit = async e => {
+      e.preventDefault(); const b = $('#go'); busy(b, true); say('');
+      const r = await L.post('forgot', { email: $('#e').value.trim() });
+      busy(b, false); say(r.ok ? 'auth.forgot.done' : err(r), !!r.ok);
+    };
+  }
+  if (page === 'reset') {
+    const tok = new URLSearchParams(location.search).get('t') || '';
+    $('#f').onsubmit = async e => {
+      e.preventDefault(); const b = $('#go'); say('');
+      if ($('#p').value !== $('#p2').value) return say('auth.err.match');
+      busy(b, true);
+      const r = await L.post('reset', { t: tok, password: $('#p').value });
+      if (r.ok) { say('auth.reset.done', true); setTimeout(() => location.href = 'login.html', 1500); return; }
+      busy(b, false); say(err(r));
+    };
+  }
   if (page === 'approve') {
     const tok = new URLSearchParams(location.search).get('t') || '';
     const show = (s, already) => { $('#info').style.display = 'none'; say(s === 'approved' ? (already ? 'auth.app.already.approved' : 'auth.app.done.approved') : (already ? 'auth.app.already.rejected' : 'auth.app.done.rejected'), true); };
